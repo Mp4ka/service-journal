@@ -1,0 +1,44 @@
+# Built application files
+*.apk
+*.ap_
+*.aab
+
+# Files for the ART/Dalvik VM
+*.dex
+
+# Java class files
+*.class
+
+# Generated files
+bin/
+gen/
+out/
+
+# Gradle files
+.gradle/
+build/
+
+# Готовые APK для сдачи (собираются из исходников)
+dist/
+
+# Local configuration file (sdk path, etc)
+local.properties
+
+# Log/OS Files
+*.log
+.DS_Store
+Thumbs.db
+
+# Android Studio / IntelliJ
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Keystore — для учебного проекта ключ лежит в репозитории осознанно,
+# но в реальном проекте его исключают.
+# keystore/
+
+# Автоматически создаётся Gradle (привязка к JDK) — не фиксируем
+gradle/gradle-daemon-jvm.properties
