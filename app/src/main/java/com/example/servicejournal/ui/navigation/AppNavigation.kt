@@ -62,8 +62,14 @@ fun ServiceJournalApp(modifier: Modifier = Modifier) {
             val state by viewModel.uiState.collectAsStateWithLifecycle()
             TicketListScreen(
                 state = state,
+                onQueryChange = viewModel::onQueryChange,
+                onCategoryChange = viewModel::onCategoryChange,
+                onPriorityChange = viewModel::onPriorityChange,
+                onStatusChange = viewModel::onStatusChange,
+                onResetFilter = viewModel::onResetFilter,
                 onOpenTicket = { ticketId -> navController.navigate(AppRoutes.detail(ticketId)) },
                 onCreateTicket = { navController.navigate(AppRoutes.form()) },
+                onRetry = viewModel::onRetry,
             )
         }
 

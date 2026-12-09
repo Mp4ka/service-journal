@@ -2,6 +2,7 @@ package com.example.servicejournal.ui.form
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.servicejournal.data.repository.TicketNotFoundException
 import com.example.servicejournal.data.repository.TicketRepository
 import com.example.servicejournal.domain.model.Category
 import com.example.servicejournal.domain.model.Priority
@@ -11,6 +12,7 @@ import com.example.servicejournal.domain.validation.FormField
 import com.example.servicejournal.domain.validation.TicketFormInput
 import com.example.servicejournal.domain.validation.TicketValidator
 import com.example.servicejournal.domain.validation.ValidationResult
+import com.example.servicejournal.ui.common.toUserMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,6 +21,7 @@ import kotlinx.coroutines.launch
 
 /** Состояние формы создания и редактирования заявки. */
 data class TicketFormUiState(
+    val isLoading: Boolean = false,
     val isEditing: Boolean = false,
     val title: String = "",
     val description: String = "",
@@ -28,6 +31,7 @@ data class TicketFormUiState(
     val validation: ValidationResult = ValidationResult.Valid,
     val showErrors: Boolean = false,
     val isSaving: Boolean = false,
+    val saveError: String? = null,
     val isSaved: Boolean = false,
 ) {
     val screenTitle: String get() = if (isEditing) "Редактирование заявки" else "Новая заявка"
@@ -43,33 +47,53 @@ data class TicketFormUiState(
 }
 
 /**
- * Логика формы: ввод с проверкой полей и сохранение в репозиторий.
- * На первом спринте данные сохраняются в память, на втором — в Room.
+ * Логика формы: загрузка заявки из базы, проверка полей и сохранение.
+ * Данные сохраняются в Room через репозиторий.
  */
 class TicketFormViewModel(
     private val repository: TicketRepository,
     private val ticketId: Long,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(TicketFormUiState(isEditing = ticketId != 0L))
+    private val _uiState = MutableStateFlow(
+        TicketFormUiState(
+            isLoading = ticketId != 0L,
+            isEditing = ticketId != 0L,
+        ),
+    )
     val uiState: StateFlow<TicketFormUiState> = _uiState.asStateFlow()
 
     init {
         if (ticketId != 0L) {
-            viewModelScope.launch {
-                repository.getTicket(ticketId)?.let { ticket ->
-                    _uiState.update {
-                        it.copy(
-                            isEditing = true,
-                            title = ticket.title,
-                            description = ticket.description,
-                            room = ticket.room,
-                            category = ticket.category,
-                            priority = ticket.priority,
-                        )
+            loadTicket(ticketId)
+        }
+    }
+
+    private fun loadTicket(id: Long) {
+        viewModelScope.launch {
+            runCatching { repository.getTicket(id) }
+                .onSuccess { ticket ->
+                    if (ticket == null) {
+                        _uiState.update {
+                            it.copy(isLoading = false, saveError = "Заявка не найдена")
+                        }
+                    } else {
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                isEditing = true,
+                                title = ticket.title,
+                                description = ticket.description,
+                                room = ticket.room,
+                                category = ticket.category,
+                                priority = ticket.priority,
+                            )
+                        }
                     }
                 }
-            }
+                .onFailure { error ->
+                    _uiState.update { it.copy(isLoading = false, saveError = error.toUserMessage()) }
+                }
         }
     }
 
@@ -83,10 +107,10 @@ class TicketFormViewModel(
 
     fun onPriorityChange(priority: Priority) = updateInput { it.copy(priority = priority) }
 
-    /** Проверяет поля и сохраняет заявку. */
+    /** Проверяет поля и сохраняет заявку в базе данных. */
     fun onSave() {
         val current = _uiState.value
-        if (current.isSaving) return
+        if (current.isSaving || current.isLoading) return
 
         val validation = TicketValidator.validate(current.toInput())
         if (!validation.isValid) {
@@ -95,19 +119,41 @@ class TicketFormViewModel(
         }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true) }
-            repository.saveTicket(
-                Ticket(
-                    id = if (current.isEditing) ticketId else 0L,
-                    title = current.title,
-                    description = current.description,
-                    room = current.room,
-                    category = current.category ?: Category.OTHER,
-                    priority = current.priority,
-                    status = TicketStatus.NEW,
-                ),
-            )
-            _uiState.update { it.copy(isSaving = false, isSaved = true) }
+            _uiState.update { it.copy(isSaving = true, saveError = null) }
+            runCatching {
+                if (current.isEditing) {
+                    val existing = repository.getTicket(ticketId)
+                        ?: throw TicketNotFoundException(ticketId)
+                    repository.updateTicket(
+                        existing.copy(
+                            title = current.title,
+                            description = current.description,
+                            room = current.room,
+                            category = current.category ?: Category.OTHER,
+                            priority = current.priority,
+                        ),
+                    )
+                } else {
+                    repository.createTicket(
+                        Ticket(
+                            title = current.title,
+                            description = current.description,
+                            room = current.room,
+                            category = current.category ?: Category.OTHER,
+                            priority = current.priority,
+                            status = TicketStatus.NEW,
+                        ),
+                    )
+                }
+            }
+                .onSuccess {
+                    _uiState.update { it.copy(isSaving = false, isSaved = true) }
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(isSaving = false, saveError = error.toUserMessage())
+                    }
+                }
         }
     }
 

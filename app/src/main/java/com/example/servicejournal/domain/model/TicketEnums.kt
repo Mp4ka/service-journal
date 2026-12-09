@@ -43,6 +43,6 @@ enum class TicketStatus(val label: String) {
 
     companion object {
         fun fromStorage(value: String?): TicketStatus =
-            entries.firstOrNull { it.name == value } ?: DRAFT
+            entries.firstOrNull { it.name == value } ?: NEW
     }
 }

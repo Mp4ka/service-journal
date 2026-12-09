@@ -17,7 +17,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-/** Заглушка для пустого списка заявок. */
+/** Заглушка для пустого списка и отсутствия результатов поиска. */
 @Composable
 fun EmptyState(
     icon: ImageVector,
@@ -57,6 +57,38 @@ fun EmptyState(
             Button(onClick = onAction, modifier = Modifier.padding(top = 20.dp)) {
                 Text(actionLabel)
             }
+        }
+    }
+}
+
+/** Состояние ошибки чтения данных с возможностью повторить попытку. */
+@Composable
+fun ErrorState(
+    message: String,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 32.dp, vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text = "Не удалось загрузить заявки",
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        Button(onClick = onRetry, modifier = Modifier.padding(top = 20.dp)) {
+            Text("Повторить")
         }
     }
 }

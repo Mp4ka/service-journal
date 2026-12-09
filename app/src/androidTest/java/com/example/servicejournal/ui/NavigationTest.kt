@@ -15,9 +15,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Проверка основного результата первого спринта: приложение запускается
- * и позволяет перейти между тремя экранами, а созданная в форме заявка
- * появляется в списке.
+ * Проверка работы приложения на реальной базе Room: создание заявки через форму,
+ * переход в карточку и возврат к списку. Заголовок заявки уникален для каждого
+ * запуска, поэтому тест не зависит от данных, оставшихся с прошлых прогонов.
  */
 @RunWith(AndroidJUnit4::class)
 class NavigationTest {
@@ -26,42 +26,24 @@ class NavigationTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     private fun waitForText(text: String) {
-        composeRule.waitUntil(timeoutMillis = 5_000) {
+        composeRule.waitUntil(timeoutMillis = 10_000) {
             composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
         }
     }
 
-    @Test
-    fun listOpensTicketAndBackToJournal() {
-        waitForText("Не включается проектор")
-
-        composeRule.onNodeWithText("Не включается проектор").performClick()
-        waitForText("Описание")
-        composeRule.onNodeWithText("Заявка").assertIsDisplayed()
-
-        composeRule.onNodeWithContentDescription("Назад").performClick()
-        waitForText("Журнал заявок")
-        composeRule.onNodeWithText("Журнал заявок").assertIsDisplayed()
+    /** Ждём, пока список заявок снова окажется на экране после сохранения. */
+    private fun waitForList() {
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("Журнал заявок").fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
-    @Test
-    fun floatingButtonOpensEmptyForm() {
-        waitForText("Не включается проектор")
-
-        composeRule.onNodeWithText("Новая заявка", useUnmergedTree = true).performClick()
-        waitForText("Обязательные поля: название, описание, категория и кабинет.")
-        composeRule.onNodeWithText("Новая заявка", useUnmergedTree = true).assertIsDisplayed()
-    }
-
-    @Test
-    fun createdTicketAppearsInList() {
-        waitForText("Не включается проектор")
-
+    private fun createTicket(title: String): String {
         composeRule.onNodeWithText("Новая заявка", useUnmergedTree = true).performClick()
         waitForText("Обязательные поля: название, описание, категория и кабинет.")
 
         val fields = composeRule.onAllNodes(hasSetTextAction())
-        fields[0].performTextInput("Не работает принтер")
+        fields[0].performTextInput(title)
         fields[1].performTextInput("401")
         fields[2].performTextInput("Принтер не печатает после заправки картриджа")
 
@@ -69,7 +51,43 @@ class NavigationTest {
         composeRule.onNodeWithText("Периферия").performClick()
         composeRule.onNodeWithText("Сохранить").performClick()
 
-        waitForText("Не работает принтер")
-        composeRule.onNodeWithText("Не работает принтер").assertIsDisplayed()
+        waitForList()
+        waitForText(title)
+        return title
+    }
+
+    @Test
+    fun createdTicketAppearsInList() {
+        waitForText("Журнал заявок")
+        val title = "Тестовая заявка ${System.currentTimeMillis()}"
+
+        createTicket(title)
+
+        composeRule.onNodeWithText(title).assertExists()
+    }
+
+    @Test
+    fun openTicketAndBackToJournal() {
+        waitForText("Журнал заявок")
+        val title = "Заявка для карточки ${System.currentTimeMillis()}"
+        createTicket(title)
+
+        composeRule.onNodeWithText(title).performClick()
+        waitForText("Заявка")
+        composeRule.onNodeWithText("Описание").assertIsDisplayed()
+
+        composeRule.onNodeWithContentDescription("Назад").performClick()
+        waitForText("Журнал заявок")
+        composeRule.onNodeWithText("Журнал заявок").assertIsDisplayed()
+    }
+
+    @Test
+    fun newTicketFormOpens() {
+        waitForText("Журнал заявок")
+
+        composeRule.onNodeWithText("Новая заявка", useUnmergedTree = true).performClick()
+
+        waitForText("Обязательные поля: название, описание, категория и кабинет.")
+        composeRule.onNodeWithText("Новая заявка", useUnmergedTree = true).assertIsDisplayed()
     }
 }

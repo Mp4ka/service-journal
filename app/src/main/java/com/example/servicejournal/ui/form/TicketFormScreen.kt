@@ -72,31 +72,39 @@ fun TicketFormScreen(
         },
         bottomBar = {
             Surface(tonalElevation = 3.dp) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    OutlinedButton(
-                        onClick = onBack,
-                        enabled = !state.isSaving,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text("Отмена")
+                Column(modifier = Modifier.padding(16.dp)) {
+                    if (state.saveError != null) {
+                        Text(
+                            text = state.saveError,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(bottom = 8.dp),
+                        )
                     }
-                    Button(
-                        onClick = onSave,
-                        enabled = !state.isSaving,
-                        modifier = Modifier.weight(1f),
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        if (state.isSaving) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                            )
-                        } else {
-                            Text("Сохранить")
+                        OutlinedButton(
+                            onClick = onBack,
+                            enabled = !state.isSaving,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Отмена")
+                        }
+                        Button(
+                            onClick = onSave,
+                            enabled = !state.isSaving,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            if (state.isSaving) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                            } else {
+                                Text("Сохранить")
+                            }
                         }
                     }
                 }

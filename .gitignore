@@ -42,3 +42,6 @@ captures/
 
 # Автоматически создаётся Gradle (привязка к JDK) — не фиксируем
 gradle/gradle-daemon-jvm.properties
+
+# Служебные файлы компилятора Kotlin
+.kotlin/

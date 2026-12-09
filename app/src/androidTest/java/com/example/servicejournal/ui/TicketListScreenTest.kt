@@ -4,10 +4,12 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.servicejournal.domain.model.Category
 import com.example.servicejournal.domain.model.Priority
 import com.example.servicejournal.domain.model.Ticket
+import com.example.servicejournal.domain.model.TicketFilter
 import com.example.servicejournal.domain.model.TicketStatus
 import com.example.servicejournal.ui.list.TicketListScreen
 import com.example.servicejournal.ui.list.TicketListUiState
@@ -18,7 +20,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Compose UI тест списка заявок: карточки, пустой список и переход к карточке. */
+/** Compose UI тест списка: карточки, пустой журнал, поиск, фильтры и ошибка чтения. */
 @RunWith(AndroidJUnit4::class)
 class TicketListScreenTest {
 
@@ -42,7 +44,11 @@ class TicketListScreenTest {
         composeRule.setContent {
             ServiceJournalTheme {
                 TicketListScreen(
-                    state = TicketListUiState(isLoading = false, tickets = listOf(ticket)),
+                    state = TicketListUiState(
+                        isLoading = false,
+                        tickets = listOf(ticket),
+                        totalCount = 1,
+                    ),
                 )
             }
         }
@@ -60,7 +66,7 @@ class TicketListScreenTest {
         composeRule.setContent {
             ServiceJournalTheme {
                 TicketListScreen(
-                    state = TicketListUiState(isLoading = false, tickets = listOf(ticket)),
+                    state = TicketListUiState(isLoading = false, tickets = listOf(ticket), totalCount = 1),
                     onOpenTicket = { openedId = it },
                 )
             }
@@ -72,12 +78,12 @@ class TicketListScreenTest {
     }
 
     @Test
-    fun emptyListShowsPlaceholderWithCreateAction() {
+    fun emptyJournalOffersCreateAction() {
         var createClicked = false
         composeRule.setContent {
             ServiceJournalTheme {
                 TicketListScreen(
-                    state = TicketListUiState(isLoading = false, tickets = emptyList()),
+                    state = TicketListUiState(isLoading = false),
                     onCreateTicket = { createClicked = true },
                 )
             }
@@ -86,5 +92,63 @@ class TicketListScreenTest {
         composeRule.onNodeWithText("Пока нет заявок").assertIsDisplayed()
         composeRule.onNodeWithText("Создать заявку").performClick()
         assertTrue(createClicked)
+    }
+
+    @Test
+    fun emptySearchResultOffersReset() {
+        var resetClicked = false
+        composeRule.setContent {
+            ServiceJournalTheme {
+                TicketListScreen(
+                    state = TicketListUiState(
+                        isLoading = false,
+                        totalCount = 4,
+                        filter = TicketFilter(query = "принтер"),
+                    ),
+                    onResetFilter = { resetClicked = true },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Ничего не найдено").assertIsDisplayed()
+        composeRule.onNodeWithText("Сбросить фильтры").performClick()
+        assertTrue(resetClicked)
+    }
+
+    @Test
+    fun searchInputIsForwarded() {
+        var query = ""
+        composeRule.setContent {
+            ServiceJournalTheme {
+                TicketListScreen(
+                    state = TicketListUiState(isLoading = false, totalCount = 1, tickets = listOf(ticket)),
+                    onQueryChange = { query = it },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Поиск по названию или кабинету").performTextInput("312")
+
+        assertEquals("312", query)
+    }
+
+    @Test
+    fun errorStateShowsRetry() {
+        var retried = false
+        composeRule.setContent {
+            ServiceJournalTheme {
+                TicketListScreen(
+                    state = TicketListUiState(
+                        isLoading = false,
+                        errorMessage = "Не удалось прочитать данные",
+                    ),
+                    onRetry = { retried = true },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Не удалось загрузить заявки").assertIsDisplayed()
+        composeRule.onNodeWithText("Повторить").performClick()
+        assertTrue(retried)
     }
 }

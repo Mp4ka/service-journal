@@ -4,11 +4,8 @@ import com.example.servicejournal.domain.model.Ticket
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Источник данных заявок для слоя представления.
- *
- * На первом спринте данные временные и хранятся в памяти, поэтому интерфейс
- * намеренно простой. На втором спринте его реализует репозиторий поверх Room —
- * экраны и ViewModel при этом менять не придётся.
+ * Единственная точка доступа к данным заявок для слоя представления.
+ * Реализация скрывает Room и детали хранения.
  */
 interface TicketRepository {
 
@@ -20,6 +17,13 @@ interface TicketRepository {
 
     suspend fun getTicket(id: Long): Ticket?
 
-    /** Создаёт заявку (id = 0) или обновляет существующую. Возвращает id. */
-    suspend fun saveTicket(ticket: Ticket): Long
+    /** Создаёт заявку и возвращает её идентификатор. */
+    suspend fun createTicket(ticket: Ticket): Long
+
+    /** Сохраняет изменения существующей заявки. */
+    suspend fun updateTicket(ticket: Ticket)
 }
+
+/** Заявка не найдена: запись могли удалить или она ещё не создана. */
+class TicketNotFoundException(id: Long) :
+    IllegalStateException("Заявка с идентификатором $id не найдена")
